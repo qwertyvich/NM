@@ -1,42 +1,57 @@
 """3.1. Интерполяция Лагранжа и Ньютона, вариант 20."""
+#По четырём узлам строим многочлен третьей степени, проходящий через заданные точки
 from pathlib import Path
 import math
 import numpy as np
 from numpy.polynomial import polynomial as poly
-
+#fx- исходная функция
+#оранджевй - интепорляционный многочлен
+#точки- узлы интерполяции
 X_STAR = 0.1
 NODE_SETS = {'a': [-0.4, -0.1, 0.2, 0.5], 'b': [-0.4, 0.0, 0.2, 0.5]}
 RESULTS = Path(__file__).resolve().parents[1] / 'results'
 # суть алгоритма в построение приближенной фнукции
 # и ее представления в виде многочлена
 
+#arcsos(x) + x
 def f(x):
     return math.acos(x) + x
 
-
+#для кажлого набора узлов строим многочлен влияния Лагранжа
+#который равен единице в узле и нулю в остальных узлах
 def lagrange_polynomial(x, y):
     """Коэффициенты в порядке a0, a1, ..., an."""
     result = np.zeros(len(x))
     for i in range(len(x)):
+        # он прелставляет собой произведение всех узлов x-xj, кроме собственного
+        # то есть i!=j 
+        #вида x -xj / xi - xj
         basis = np.array([1.0])
         for j in range(len(x)):
             if i != j:
+                # собираем полином
+                #сумма значчений функции на ее многочлен влияния
                 basis = poly.polymul(basis, [-x[j], 1.0]) / (x[i] - x[j])
         result = poly.polyadd(result, y[i] * basis)
     return result
 
-
+#метод ньютона строит многочлен по разделенным разностям
+#где в первом столбце - значение функции 
+#а каждый последующий порядок разделенных разностей строится как
 def divided_differences(x, y):
     """В столбце k находятся разделённые разности порядка k."""
     n = len(x)
     table = np.zeros((n, n))
+    #разница соседних разностей предыдущего порядка деленная на растояние между край. узлами
     table[:, 0] = y
     for k in range(1, n):
         for i in range(n-k):
+            #
             table[i, k] = (table[i+1, k-1] - table[i, k-1]) / (x[i+k] - x[i])
     return table
 
-
+#строим полином ньютона как сумму произведений  
+#коэффициентов разделенных разностей на произведение обнуляющих множителей
 def newton_polynomial(x, y):
     coefficients = divided_differences(x, y)[0]
     result = np.array([coefficients[0]])
@@ -86,6 +101,9 @@ def main():
         print('Многочлен Ньютона: ', polynomial_string(newton))
         print('Коэффициенты формы Ньютона:', ', '.join(f'{v:.12g}' for v in dd[0]))
         print('Таблица разделённых разностей:')
+        #Далее в точке Х* вычисляем значение многочлена Лагранжа и Ньютона
+        #и абсолютную погрешность |P(X*)-f(X*)|
+        #
         for i in range(len(x)):
             print(' '.join(f'{dd[i,k]:16.12f}' for k in range(len(x)-i)))
         for name, value in [('Лагранж', poly.polyval(X_STAR, lagrange)),
